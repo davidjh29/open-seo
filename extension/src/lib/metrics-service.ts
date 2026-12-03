@@ -18,8 +18,10 @@ export type Unavailable =
   | { status: "error"; message: string };
 
 export type SerpMetricsReply =
-  | { status: "ok"; byUrl: Record<string, ResultMetrics>; warnings: string[] }
-  | Unavailable;
+  { status: "ok"; results: ResultMetrics[]; warnings: string[] } | Unavailable;
+
+/** A search result to look up; `url` is null when its page is unknown. */
+export type SerpTarget = { url: string | null; domain: string };
 
 export type KeywordReply =
   { status: "ok"; metrics: KeywordMetrics | null } | Unavailable;
@@ -55,9 +57,8 @@ export function createMetricsService(deps: {
   }
 
   return {
-    async getSerpMetrics(
-      targets: { url: string; domain: string }[],
-    ): Promise<SerpMetricsReply> {
+    /** Metrics for each target, in the order given. */
+    async getSerpMetrics(targets: SerpTarget[]): Promise<SerpMetricsReply> {
       const state = await ready();
       if ("status" in state) return state;
       const { settings, provider, prefix } = state;
@@ -71,6 +72,7 @@ export function createMetricsService(deps: {
           (await cache.get(`${prefix}d:${domain}`)) as
             DomainMetrics | undefined,
         );
+        if (url === null) continue;
         pages.set(
           url,
           (await cache.get(`${prefix}p:${url}`)) as PageMetrics | undefined,
@@ -112,14 +114,11 @@ export function createMetricsService(deps: {
         }
       }
 
-      const byUrl: Record<string, ResultMetrics> = {};
-      for (const { url, domain } of targets) {
-        byUrl[url] = {
-          domain: domains.get(domain) ?? null,
-          page: pages.get(url) ?? null,
-        };
-      }
-      return { status: "ok", byUrl, warnings };
+      const results = targets.map(({ url, domain }) => ({
+        domain: domains.get(domain) ?? null,
+        page: url === null ? null : (pages.get(url) ?? null),
+      }));
+      return { status: "ok", results, warnings };
     },
 
     async getKeyword(keyword: string): Promise<KeywordReply> {

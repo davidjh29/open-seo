@@ -2,13 +2,14 @@ import { browser } from "wxt/browser";
 import type {
   KeywordReply,
   SerpMetricsReply,
+  SerpTarget,
   ToolbarStatus,
 } from "./metrics-service";
 
 /** What pages ask the background worker, and what it answers. */
 export type Requests = {
   "serp-metrics": {
-    request: { targets: { url: string; domain: string }[] };
+    request: { targets: SerpTarget[] };
     reply: SerpMetricsReply;
   };
   keyword: { request: { keyword: string }; reply: KeywordReply };

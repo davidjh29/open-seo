@@ -25,6 +25,20 @@ describe("findResults", () => {
     );
   });
 
+  it("reads the domain from the shown address when Google hides the link", () => {
+    const results = findResults(
+      parse(`
+        <div id="rso"><div data-rpos="1">
+          <a href="/goto?url=CAESigEB"><h3>Example</h3>
+            <cite>https://www.example.com<span> › Services</span></cite></a>
+        </div></div>
+      `),
+    );
+    expect(results.map((r) => [r.url, r.domain])).toEqual([
+      [null, "example.com"],
+    ]);
+  });
+
   it("skips Google's own links and titles outside the results list", () => {
     const results = findResults(
       parse(`

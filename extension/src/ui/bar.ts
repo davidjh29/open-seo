@@ -80,26 +80,26 @@ export function mountBar(container: Element, position: "append" | "prepend") {
       note.textContent = text;
       bar?.replaceChildren(note);
     },
-    showResult({ domain, page }: ResultMetrics) {
-      render([
-        [
-          { group: "Domain" },
-          { label: "Rank", value: formatCount(domain?.authority) },
-          {
-            label: "Ref. domains",
-            value: formatCount(domain?.referringDomains),
-          },
-          { label: "Backlinks", value: formatCount(domain?.backlinks) },
-          { label: "Traffic", value: formatCount(domain?.organicTraffic) },
-          { label: "Keywords", value: formatCount(domain?.organicKeywords) },
-        ],
-        [
-          { group: "Page" },
-          { label: "Rank", value: formatCount(page?.authority) },
-          { label: "Ref. domains", value: formatCount(page?.referringDomains) },
-          { label: "Backlinks", value: formatCount(page?.backlinks) },
-        ],
-      ]);
+    /** `hasPage` is false when the result's page address is unknown. */
+    showResult({ domain, page }: ResultMetrics, hasPage: boolean) {
+      const domainSection: Cell[] = [
+        { group: "Domain" },
+        { label: "Rank", value: formatCount(domain?.authority) },
+        {
+          label: "Ref. domains",
+          value: formatCount(domain?.referringDomains),
+        },
+        { label: "Backlinks", value: formatCount(domain?.backlinks) },
+        { label: "Traffic", value: formatCount(domain?.organicTraffic) },
+        { label: "Keywords", value: formatCount(domain?.organicKeywords) },
+      ];
+      const pageSection: Cell[] = [
+        { group: "Page" },
+        { label: "Rank", value: formatCount(page?.authority) },
+        { label: "Ref. domains", value: formatCount(page?.referringDomains) },
+        { label: "Backlinks", value: formatCount(page?.backlinks) },
+      ];
+      render(hasPage ? [domainSection, pageSection] : [domainSection]);
     },
     showKeyword(keyword: string, metrics: KeywordMetrics | null) {
       if (!metrics) return this.showNote(`No keyword data for “${keyword}”.`);

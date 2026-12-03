@@ -2,7 +2,8 @@ import { domainOf, pageOf } from "./targets";
 
 export type SerpResult = {
   position: number;
-  url: string;
+  /** The result's page, or null when Google hides it behind a redirect. */
+  url: string | null;
   domain: string;
   title: string;
   /** The result's block on the page; the metrics bar is appended to it. */
@@ -15,6 +16,10 @@ export type SerpResult = {
  * This is the only place that knows Google's markup. An organic result is a
  * link with an <h3> title inside #rso that points off Google. Its block is the
  * nearest ancestor carrying Google's result-position attribute.
+ *
+ * Google sometimes replaces a result's address with its own redirect
+ * (/goto?url=<opaque token>). The page is then unknown, and the domain comes
+ * from the address line shown with the result (<cite>).
  */
 export function findResults(doc: Document): SerpResult[] {
   const results: SerpResult[] = [];
@@ -24,8 +29,9 @@ export function findResults(doc: Document): SerpResult[] {
     const href = anchor?.getAttribute("href");
     if (!anchor || !href) continue;
     const url = pageOf(href);
-    const domain = domainOf(href);
-    if (!url || !domain || /(^|\.)google\.[a-z.]+$/.test(domain)) continue;
+    const shownAddress = anchor.querySelector("cite")?.firstChild?.textContent;
+    const domain = url ? domainOf(url) : domainOf(shownAddress?.trim() ?? "");
+    if (!domain || /(^|\.)google\.[a-z.]+$/.test(domain)) continue;
     const container =
       anchor.closest("[data-rpos]") ?? anchor.closest("[data-hveid]");
     if (!container || seen.has(container)) continue;

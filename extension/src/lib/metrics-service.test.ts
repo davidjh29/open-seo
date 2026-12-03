@@ -48,11 +48,23 @@ describe("metrics service", () => {
     const service = await setup();
     expect(await service.getSerpMetrics([target])).toEqual({
       status: "ok",
-      byUrl: {
-        "https://example.com/a": { domain: domainMetrics, page: pageMetrics },
-      },
+      results: [{ domain: domainMetrics, page: pageMetrics }],
       warnings: [],
     });
+  });
+
+  it("looks up only the domain when the page is unknown", async () => {
+    const service = await setup();
+    const reply = await service.getSerpMetrics([
+      { url: null, domain: "example.com" },
+    ]);
+    expect(reply).toMatchObject({
+      results: [{ domain: domainMetrics, page: null }],
+    });
+    expect(provider.getBulkMetrics).toHaveBeenCalledWith(
+      { domains: ["example.com"], urls: [] },
+      { locationCode: 2840, languageCode: "en" },
+    );
   });
 
   it("answers a repeat search from the cache at no cost", async () => {

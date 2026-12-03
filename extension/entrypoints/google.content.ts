@@ -53,11 +53,11 @@ async function loadResultBars() {
       reply,
     );
   }
-  for (const { result, bar } of fresh) {
-    const metrics = reply.byUrl[result.url];
-    if (metrics) bar.showResult(metrics);
+  fresh.forEach(({ result, bar }, index) => {
+    const metrics = reply.results[index];
+    if (metrics) bar.showResult(metrics, result.url !== null);
     else bar.remove();
-  }
+  });
 }
 
 export default defineContentScript({
