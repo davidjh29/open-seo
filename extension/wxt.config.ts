@@ -6,7 +6,7 @@ export default defineConfig({
     name: "OpenSEO Toolbar",
     description:
       "SEO metrics under every Google result, from your own treg or DataForSEO account.",
-    permissions: ["storage", "activeTab"],
+    permissions: ["storage", "activeTab", "scripting"],
     host_permissions: ["https://treg.to/*", "https://api.dataforseo.com/*"],
   },
 });

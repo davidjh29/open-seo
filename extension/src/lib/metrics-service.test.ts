@@ -26,6 +26,7 @@ const provider = {
   getKeywordOverview: vi.fn<MetricsProvider["getKeywordOverview"]>(),
   getLinkTrend: vi.fn<MetricsProvider["getLinkTrend"]>(),
   getTopKeywords: vi.fn<MetricsProvider["getTopKeywords"]>(),
+  getLinkingSites: vi.fn<MetricsProvider["getLinkingSites"]>(),
 };
 const trend = [{ date: "2026-10-31", referringDomains: 186 }];
 const topKeywords = [{ keyword: "siding", position: 7, searchVolume: 49500 }];

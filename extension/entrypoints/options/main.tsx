@@ -26,19 +26,10 @@ function Options() {
         tregToken: current.tregToken.trim(),
         login: current.login.trim(),
         languageCode: current.languageCode.trim().toLowerCase(),
-        // Any page of the project will do; keep the part up to its id.
-        openSeoProjectUrl:
-          current.openSeoProjectUrl
-            .trim()
-            .match(/^https?:\/\/[^/]+\/p\/[^/?#]+/)?.[0] ??
-          current.openSeoProjectUrl.trim(),
       });
-      setSettings(await loadSettings(chromeStore));
       setNotice("Saved.");
     } catch {
-      setNotice(
-        "Check the country code, language code, cap and OpenSEO address.",
-      );
+      setNotice("Check the country code, language code and cap.");
     }
   }
 
@@ -144,19 +135,6 @@ function Options() {
       />
       <p className="hint">
         The toolbar stops fetching new data once today's spend reaches this.
-      </p>
-
-      <label htmlFor="openseo">OpenSEO project address (optional)</label>
-      <input
-        id="openseo"
-        type="text"
-        placeholder="https://app.openseo.so/p/…"
-        value={settings.openSeoProjectUrl}
-        onChange={(event) => update({ openSeoProjectUrl: event.target.value })}
-      />
-      <p className="hint">
-        Paste the address of any page in your OpenSEO project to get an "Open
-        backlinks in OpenSEO" link in each result's details.
       </p>
 
       <div className="actions">

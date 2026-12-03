@@ -3,6 +3,7 @@ import { ask } from "@/src/lib/messages";
 import type { Unavailable } from "@/src/lib/metrics-service";
 import type {
   KeywordMetrics,
+  LinkingSite,
   ResultMetrics,
   TopKeyword,
   TrendPoint,
@@ -25,9 +26,6 @@ export function unavailableNote(reply: Unavailable): string {
   }
 }
 
-/** What the details panel needs: whose details, and where OpenSEO lives. */
-export type DetailsFor = { domain: string; openSeoProjectUrl: string };
-
 const HOST_ATTRIBUTE = "data-openseo-toolbar";
 
 const STYLE = `
@@ -49,7 +47,6 @@ const STYLE = `
     font: inherit; color: #1a5fb4; background: none; border: 0; padding: 0;
     cursor: pointer; text-decoration: underline;
   }
-  a { color: #1a5fb4; }
   .details {
     margin-top: 4px; padding: 6px 10px; border-radius: 6px;
     font: 12px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -66,7 +63,7 @@ const STYLE = `
     .group { color: #8ab4f8; }
     .label, .note { color: #bdc1c6; }
     .section + .section { border-color: #5f6368; }
-    button, a { color: #8ab4f8; }
+    button { color: #8ab4f8; }
     polyline { stroke: #8ab4f8; }
     .details { color: #e8eaed; background: #202124; border-color: #5f6368; }
   }
@@ -136,6 +133,25 @@ function keywordRows(keywords: TopKeyword[]): HTMLElement {
   return wrap;
 }
 
+function linkingSiteRows(sites: LinkingSite[]): HTMLElement {
+  if (sites.length === 0) return el("div", "note", "No linking sites found.");
+  const list = el("ol", "", "");
+  for (const { domain, authority, backlinks } of sites) {
+    const item = el("li", "", `${domain} `);
+    item.append(
+      el(
+        "span",
+        "label",
+        `rank ${formatCount(authority)} · ${formatCount(backlinks)} links`,
+      ),
+    );
+    list.append(item);
+  }
+  const wrap = el("div", "", "");
+  wrap.append(el("span", "label", "Strongest linking sites"), list);
+  return wrap;
+}
+
 type Cell = { label: string; value: string } | { group: string };
 
 /** Adds an empty toolbar row to a container, or returns the one already there. */
@@ -160,7 +176,7 @@ export function mountBar(container: Element, position: "append" | "prepend") {
 
   /** Fetches and shows the trend and, when asked, the top keywords. */
   async function loadDetails(
-    { domain, openSeoProjectUrl }: DetailsFor,
+    domain: string,
     keywordCount: number | null,
     withKeywords: boolean,
   ) {
@@ -180,23 +196,24 @@ export function mountBar(container: Element, position: "append" | "prepend") {
       );
       const button = el("button", "", "Show top 5");
       button.addEventListener("click", () => {
-        void loadDetails({ domain, openSeoProjectUrl }, keywordCount, true);
+        void loadDetails(domain, keywordCount, true);
       });
       row.append(button);
       rows.push(row);
     }
-    if (openSeoProjectUrl) {
-      const link = el("a", "", "Open backlinks in OpenSEO");
-      link.setAttribute(
-        "href",
-        `${openSeoProjectUrl}/backlinks?target=${encodeURIComponent(domain)}`,
+    const links = el("div", "", "");
+    const showLinks = el("button", "", "Show top linking sites");
+    showLinks.addEventListener("click", async () => {
+      links.replaceChildren(el("span", "note", "Loading linking sites…"));
+      const sites = await ask("linking-sites", { domain });
+      links.replaceChildren(
+        sites.status === "ok"
+          ? linkingSiteRows(sites.sites)
+          : el("span", "note", unavailableNote(sites)),
       );
-      link.setAttribute("target", "_blank");
-      link.setAttribute("rel", "noopener");
-      const row = el("div", "", "");
-      row.append(link);
-      rows.push(row);
-    }
+    });
+    links.append(showLinks);
+    rows.push(links);
     details.replaceChildren(...rows);
   }
 
@@ -240,7 +257,7 @@ export function mountBar(container: Element, position: "append" | "prepend") {
     showResult(
       { domain, page }: ResultMetrics,
       hasPage: boolean,
-      detailsFor: DetailsFor,
+      detailsFor: string,
     ) {
       const domainSection: Cell[] = [
         { group: "Domain" },

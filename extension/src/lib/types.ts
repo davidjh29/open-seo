@@ -35,6 +35,13 @@ export type TopKeyword = {
   searchVolume: number | null;
 };
 
+/** A site that links to a domain. */
+export type LinkingSite = {
+  domain: string;
+  authority: number | null;
+  backlinks: number | null;
+};
+
 /** What a provider call returned, plus what it cost in US dollars. */
 export type Priced<T> = { data: T; cost: number };
 
@@ -61,6 +68,8 @@ export type MetricsProvider = {
   getLinkTrend(domain: string, dateFrom: string): Promise<Priced<TrendPoint[]>>;
   /** The searches that bring a domain the most traffic. */
   getTopKeywords(domain: string, locale: Locale): Promise<Priced<TopKeyword[]>>;
+  /** The ten strongest sites linking to a domain. */
+  getLinkingSites(domain: string): Promise<Priced<LinkingSite[]>>;
 };
 
 /** What the toolbar shows for one search result. */

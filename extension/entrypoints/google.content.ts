@@ -24,7 +24,7 @@ async function loadKeywordBar() {
 }
 
 /** Adds a bar to every result that does not have one yet, then fills them. */
-async function loadResultBars(openSeoProjectUrl: string) {
+async function loadResultBars() {
   const fresh = findResults(document).flatMap((result) => {
     const bar = mountBar(result.container, "append");
     return bar.isNew ? [{ result, bar }] : [];
@@ -46,12 +46,8 @@ async function loadResultBars(openSeoProjectUrl: string) {
   }
   fresh.forEach(({ result, bar }, index) => {
     const metrics = reply.results[index];
-    if (metrics) {
-      bar.showResult(metrics, result.url !== null, {
-        domain: result.domain,
-        openSeoProjectUrl,
-      });
-    } else bar.remove();
+    if (metrics) bar.showResult(metrics, result.url !== null, result.domain);
+    else bar.remove();
   });
 }
 
@@ -63,7 +59,7 @@ export default defineContentScript({
     if (!status.enabled) return;
 
     void loadKeywordBar();
-    void loadResultBars(status.openSeoProjectUrl);
+    void loadResultBars();
 
     // Google adds results as you scroll; pick those up, at most twice a second.
     let scheduled = false;
@@ -72,7 +68,7 @@ export default defineContentScript({
       scheduled = true;
       setTimeout(() => {
         scheduled = false;
-        void loadResultBars(status.openSeoProjectUrl);
+        void loadResultBars();
       }, 500);
     }).observe(document.body, { childList: true, subtree: true });
   },

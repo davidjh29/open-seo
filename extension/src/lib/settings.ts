@@ -15,11 +15,6 @@ const settingsSchema = z.object({
   locationCode: z.number().int().positive().default(2840),
   languageCode: z.string().min(2).default("en"),
   dailyCapUsd: z.number().nonnegative().default(DEFAULT_DAILY_CAP_USD),
-  // An OpenSEO project, e.g. https://app.openseo.so/p/abc123; empty for none.
-  openSeoProjectUrl: z
-    .string()
-    .regex(/^(https?:\/\/[^/\s]+\/p\/[^/?#\s]+)?$/)
-    .default(""),
 });
 
 export type Settings = z.infer<typeof settingsSchema>;

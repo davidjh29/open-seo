@@ -5,6 +5,7 @@ import type {
   DomainMetrics,
   KeyValueStore,
   KeywordMetrics,
+  LinkingSite,
   MetricsProvider,
   PageMetrics,
   Priced,
@@ -33,6 +34,9 @@ export type KeywordReply =
 export type DomainDetailsReply =
   | { status: "ok"; trend: TrendPoint[]; topKeywords: TopKeyword[] | null }
   | Unavailable;
+
+export type LinkingSitesReply =
+  { status: "ok"; sites: LinkingSite[] } | Unavailable;
 
 /** The first day of the month five months back, as yyyy-mm-dd. */
 function sixMonthsBack(now: number): string {
@@ -217,6 +221,24 @@ export function createMetricsService(deps: {
       }
     },
 
+    async getLinkingSites(domain: string): Promise<LinkingSitesReply> {
+      const state = await ready();
+      if ("status" in state) return state;
+      const { settings, provider } = state;
+      try {
+        const sites = await lookup(
+          `${provider.id}:l:${domain}`,
+          settings.dailyCapUsd,
+          () => provider.getLinkingSites(domain),
+        );
+        return sites
+          ? { status: "ok", sites: sites.value }
+          : { status: "cap-reached" };
+      } catch (error) {
+        return { status: "error", message: errorMessage(error) };
+      }
+    },
+
     /** What the popup shows: the switch, today's spend and the cap. */
     async getStatus() {
       const settings = await loadSettings(deps.store);
@@ -225,7 +247,6 @@ export function createMetricsService(deps: {
         hasCredentials: deps.createProvider(settings) !== null,
         spentTodayUsd: await spend.today(),
         dailyCapUsd: settings.dailyCapUsd,
-        openSeoProjectUrl: settings.openSeoProjectUrl,
       };
     },
   };

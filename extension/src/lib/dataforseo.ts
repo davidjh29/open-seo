@@ -3,6 +3,7 @@ import type {
   BulkMetrics,
   DomainMetrics,
   KeywordMetrics,
+  LinkingSite,
   Locale,
   MetricsProvider,
   PageMetrics,
@@ -81,6 +82,11 @@ const linkSummaryItem = z.object({
 const historyItem = z.object({
   date: z.string(),
   referring_domains: z.number(),
+});
+const linkingSiteItem = z.object({
+  domain: z.string(),
+  rank: count,
+  backlinks: count,
 });
 const rankedKeywordItem = z.object({
   keyword_data: z.object({
@@ -270,6 +276,23 @@ export function createDataForSeoProvider(
         }),
       );
       return { data: keywords, cost };
+    },
+
+    async getLinkingSites(domain) {
+      const { data, cost } = await post("/backlinks/referring_domains/live", {
+        target: domain,
+        limit: 10,
+        order_by: ["rank,desc"],
+        rank_scale: "one_hundred",
+      });
+      const sites: LinkingSite[] = parseItems(data, linkingSiteItem).map(
+        (item) => ({
+          domain: item.domain,
+          authority: item.rank ?? null,
+          backlinks: item.backlinks ?? null,
+        }),
+      );
+      return { data: sites, cost };
     },
   };
 }

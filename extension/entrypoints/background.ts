@@ -21,6 +21,8 @@ export default defineBackground(() => {
         return service.getKeyword(message.keyword);
       case "domain-details":
         return service.getDomainDetails(message.domain, message.withKeywords);
+      case "linking-sites":
+        return service.getLinkingSites(message.domain);
       case "status":
         return service.getStatus();
     }

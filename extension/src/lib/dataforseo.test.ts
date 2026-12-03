@@ -168,7 +168,7 @@ describe("DataForSEO provider", () => {
     });
   });
 
-  it("maps a domain's link trend and top keywords", async () => {
+  it("maps a domain's link trend, top keywords and linking sites", async () => {
     const provider = createDataForSeoProvider(
       treg,
       fakeFetch({
@@ -188,8 +188,16 @@ describe("DataForSEO provider", () => {
           ],
           0.0126,
         ),
+        "/backlinks/referring_domains/live": ok(
+          [{ domain: "angi.com", rank: 62, backlinks: 14 }],
+          0.02403,
+        ),
       }),
     );
+    expect(await provider.getLinkingSites("example.com")).toEqual({
+      data: [{ domain: "angi.com", authority: 62, backlinks: 14 }],
+      cost: 0.02403,
+    });
     expect(await provider.getLinkTrend("example.com", "2026-06-01")).toEqual({
       data: [{ date: "2026-10-31", referringDomains: 186 }],
       cost: 0.02418,

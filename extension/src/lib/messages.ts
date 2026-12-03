@@ -2,6 +2,7 @@ import { browser } from "wxt/browser";
 import type {
   DomainDetailsReply,
   KeywordReply,
+  LinkingSitesReply,
   SerpMetricsReply,
   SerpTarget,
   ToolbarStatus,
@@ -18,6 +19,7 @@ export type Requests = {
     request: { domain: string; withKeywords: boolean };
     reply: DomainDetailsReply;
   };
+  "linking-sites": { request: { domain: string }; reply: LinkingSitesReply };
   status: { request: object; reply: ToolbarStatus };
 };
 
