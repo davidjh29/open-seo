@@ -1,4 +1,4 @@
-# OpenSEO Toolbar (Chrome extension)
+# Pocket SEO Bar (Chrome extension)
 
 Shows SEO metrics under every organic result on a Google results page, and
 keyword metrics for the search itself. Data is DataForSEO's, fetched straight

@@ -35,7 +35,7 @@ function Options() {
 
   return (
     <form onSubmit={(event) => void save(event, settings)}>
-      <h1>OpenSEO Toolbar settings</h1>
+      <h1>Pocket SEO Bar settings</h1>
 
       <p className="hint">
         Fill in treg or a DataForSEO account. If both are filled in, the

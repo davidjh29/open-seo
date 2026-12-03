@@ -112,7 +112,7 @@ function Popup() {
 
   return (
     <>
-      <h1>OpenSEO Toolbar</h1>
+      <h1>Pocket SEO Bar</h1>
       <div className="row">
         <label htmlFor="enabled" style={{ margin: 0 }}>
           Show metrics on Google

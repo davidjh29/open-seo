@@ -16,13 +16,13 @@ const BIG_SITE_KEYWORDS = 1000;
 export function unavailableNote(reply: Unavailable): string {
   switch (reply.status) {
     case "off":
-      return "OpenSEO Toolbar is switched off.";
+      return "Pocket SEO Bar is switched off.";
     case "no-credentials":
-      return "OpenSEO Toolbar: add your treg token or DataForSEO login in the extension settings.";
+      return "Pocket SEO Bar: add your treg token or DataForSEO login in the extension settings.";
     case "cap-reached":
-      return "OpenSEO Toolbar: daily spend cap reached. Raise it in the extension settings.";
+      return "Pocket SEO Bar: daily spend cap reached. Raise it in the extension settings.";
     case "error":
-      return `OpenSEO Toolbar: ${reply.message}`;
+      return `Pocket SEO Bar: ${reply.message}`;
   }
 }
 
