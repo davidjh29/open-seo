@@ -5,6 +5,7 @@ export type DomainMetrics = {
   authority: number | null;
   referringDomains: number | null;
   backlinks: number | null;
+  spamScore: number | null;
   organicTraffic: number | null;
   organicKeywords: number | null;
 };
@@ -13,6 +14,8 @@ export type PageMetrics = {
   authority: number | null;
   referringDomains: number | null;
   backlinks: number | null;
+  /** 0-100; how spammy the sites linking here look. */
+  spamScore: number | null;
 };
 
 export type KeywordMetrics = {
@@ -20,6 +23,16 @@ export type KeywordMetrics = {
   difficulty: number | null;
   cpc: number | null;
   intent: string | null;
+};
+
+/** Referring domains at the end of one month; `date` is yyyy-mm-dd. */
+export type TrendPoint = { date: string; referringDomains: number };
+
+/** A search a domain ranks for, with its position and monthly volume. */
+export type TopKeyword = {
+  keyword: string;
+  position: number | null;
+  searchVolume: number | null;
 };
 
 /** What a provider call returned, plus what it cost in US dollars. */
@@ -44,6 +57,10 @@ export type MetricsProvider = {
     keyword: string,
     locale: Locale,
   ): Promise<Priced<KeywordMetrics | null>>;
+  /** Month-end referring domains since `dateFrom` (yyyy-mm-dd), oldest first. */
+  getLinkTrend(domain: string, dateFrom: string): Promise<Priced<TrendPoint[]>>;
+  /** The searches that bring a domain the most traffic. */
+  getTopKeywords(domain: string, locale: Locale): Promise<Priced<TopKeyword[]>>;
 };
 
 /** What the toolbar shows for one search result. */

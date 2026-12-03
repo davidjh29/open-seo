@@ -1,5 +1,32 @@
 import { formatCount, formatUsd } from "@/src/lib/format";
-import type { KeywordMetrics, ResultMetrics } from "@/src/lib/types";
+import { ask } from "@/src/lib/messages";
+import type { Unavailable } from "@/src/lib/metrics-service";
+import type {
+  KeywordMetrics,
+  ResultMetrics,
+  TopKeyword,
+  TrendPoint,
+} from "@/src/lib/types";
+
+/** Sites ranking for more keywords than this list their top five only on request. */
+const BIG_SITE_KEYWORDS = 1000;
+
+/** Why there are no metrics, in words for the person looking at the page. */
+export function unavailableNote(reply: Unavailable): string {
+  switch (reply.status) {
+    case "off":
+      return "OpenSEO Toolbar is switched off.";
+    case "no-credentials":
+      return "OpenSEO Toolbar: add your treg token or DataForSEO login in the extension settings.";
+    case "cap-reached":
+      return "OpenSEO Toolbar: daily spend cap reached. Raise it in the extension settings.";
+    case "error":
+      return `OpenSEO Toolbar: ${reply.message}`;
+  }
+}
+
+/** What the details panel needs: whose details, and where OpenSEO lives. */
+export type DetailsFor = { domain: string; openSeoProjectUrl: string };
 
 const HOST_ATTRIBUTE = "data-openseo-toolbar";
 
@@ -18,13 +45,96 @@ const STYLE = `
   .label { color: #5f6368; }
   .value { font-weight: 600; font-variant-numeric: tabular-nums; }
   .note { color: #5f6368; }
+  button {
+    font: inherit; color: #1a5fb4; background: none; border: 0; padding: 0;
+    cursor: pointer; text-decoration: underline;
+  }
+  a { color: #1a5fb4; }
+  .details {
+    margin-top: 4px; padding: 6px 10px; border-radius: 6px;
+    font: 12px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif;
+    color: #3c4043; background: #f8f9fa; border: 1px solid #dadce0;
+    width: fit-content; max-width: 100%; box-sizing: border-box;
+  }
+  .details[hidden] { display: none; }
+  .details ol { margin: 0; padding-left: 18px; }
+  .trend { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; }
+  svg { width: 72px; height: 18px; flex: none; }
+  polyline { fill: none; stroke: #1a5fb4; stroke-width: 1.5; }
   @media (prefers-color-scheme: dark) {
     .bar { color: #e8eaed; background: #303134; border-color: #5f6368; }
     .group { color: #8ab4f8; }
     .label, .note { color: #bdc1c6; }
     .section + .section { border-color: #5f6368; }
+    button, a { color: #8ab4f8; }
+    polyline { stroke: #8ab4f8; }
+    .details { color: #e8eaed; background: #202124; border-color: #5f6368; }
   }
 `;
+
+function el(tag: string, className: string, text: string): HTMLElement {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  element.textContent = text;
+  return element;
+}
+
+const month = new Intl.DateTimeFormat("en", {
+  month: "short",
+  timeZone: "UTC",
+});
+
+/** "Ref. domains" with a small line chart and each month's count. */
+function trendRow(trend: TrendPoint[]): HTMLElement {
+  if (trend.length === 0) return el("div", "note", "No link history yet.");
+  const row = el("div", "trend", "");
+  row.append(el("span", "label", "Ref. domains"));
+  const counts = trend.map((point) => point.referringDomains);
+  const low = Math.min(...counts);
+  const span = Math.max(...counts) - low || 1;
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 72 18");
+  const line = document.createElementNS(svg.namespaceURI, "polyline");
+  line.setAttribute(
+    "points",
+    counts
+      .map((count, index) => {
+        const x = 2 + (68 * index) / Math.max(counts.length - 1, 1);
+        const y = 16 - (14 * (count - low)) / span;
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      })
+      .join(" "),
+  );
+  svg.append(line);
+  row.append(svg);
+  for (const point of trend) {
+    const cell = el("span", "", `${month.format(new Date(point.date))} `);
+    cell.append(el("span", "value", formatCount(point.referringDomains)));
+    row.append(cell);
+  }
+  return row;
+}
+
+function keywordRows(keywords: TopKeyword[]): HTMLElement {
+  if (keywords.length === 0) {
+    return el("div", "note", "No ranking keywords found.");
+  }
+  const list = el("ol", "", "");
+  for (const { keyword, position, searchVolume } of keywords) {
+    const item = el("li", "", `${keyword} `);
+    item.append(
+      el(
+        "span",
+        "label",
+        `position ${position ?? "–"} · ${formatCount(searchVolume)} searches/mo`,
+      ),
+    );
+    list.append(item);
+  }
+  const wrap = el("div", "", "");
+  wrap.append(el("span", "label", "Top keywords by traffic"), list);
+  return wrap;
+}
 
 type Cell = { label: string; value: string } | { group: string };
 
@@ -39,10 +149,56 @@ export function mountBar(container: Element, position: "append" | "prepend") {
     style.textContent = STYLE;
     const bar = document.createElement("div");
     bar.className = "bar";
-    root.append(style, bar);
+    const details = document.createElement("div");
+    details.className = "details";
+    details.hidden = true;
+    root.append(style, bar, details);
     container[position](host);
   }
   const bar = host.shadowRoot?.querySelector(".bar");
+  const details = host.shadowRoot?.querySelector<HTMLElement>(".details");
+
+  /** Fetches and shows the trend and, when asked, the top keywords. */
+  async function loadDetails(
+    { domain, openSeoProjectUrl }: DetailsFor,
+    keywordCount: number | null,
+    withKeywords: boolean,
+  ) {
+    if (!details) return;
+    details.replaceChildren(el("div", "note", "Loading details…"));
+    const reply = await ask("domain-details", { domain, withKeywords });
+    if (reply.status !== "ok") {
+      return details.replaceChildren(el("div", "note", unavailableNote(reply)));
+    }
+    const rows = [trendRow(reply.trend)];
+    if (reply.topKeywords) rows.push(keywordRows(reply.topKeywords));
+    else {
+      const row = el(
+        "div",
+        "",
+        `Ranks for ${formatCount(keywordCount)} keywords. `,
+      );
+      const button = el("button", "", "Show top 5");
+      button.addEventListener("click", () => {
+        void loadDetails({ domain, openSeoProjectUrl }, keywordCount, true);
+      });
+      row.append(button);
+      rows.push(row);
+    }
+    if (openSeoProjectUrl) {
+      const link = el("a", "", "Open backlinks in OpenSEO");
+      link.setAttribute(
+        "href",
+        `${openSeoProjectUrl}/backlinks?target=${encodeURIComponent(domain)}`,
+      );
+      link.setAttribute("target", "_blank");
+      link.setAttribute("rel", "noopener");
+      const row = el("div", "", "");
+      row.append(link);
+      rows.push(row);
+    }
+    details.replaceChildren(...rows);
+  }
 
   /** Each section is a titled group of metrics that wraps as a unit. */
   function render(sections: Cell[][]) {
@@ -81,7 +237,11 @@ export function mountBar(container: Element, position: "append" | "prepend") {
       bar?.replaceChildren(note);
     },
     /** `hasPage` is false when the result's page address is unknown. */
-    showResult({ domain, page }: ResultMetrics, hasPage: boolean) {
+    showResult(
+      { domain, page }: ResultMetrics,
+      hasPage: boolean,
+      detailsFor: DetailsFor,
+    ) {
       const domainSection: Cell[] = [
         { group: "Domain" },
         { label: "Rank", value: formatCount(domain?.authority) },
@@ -90,6 +250,7 @@ export function mountBar(container: Element, position: "append" | "prepend") {
           value: formatCount(domain?.referringDomains),
         },
         { label: "Backlinks", value: formatCount(domain?.backlinks) },
+        { label: "Spam", value: formatCount(domain?.spamScore) },
         { label: "Traffic", value: formatCount(domain?.organicTraffic) },
         { label: "Keywords", value: formatCount(domain?.organicKeywords) },
       ];
@@ -100,6 +261,19 @@ export function mountBar(container: Element, position: "append" | "prepend") {
         { label: "Backlinks", value: formatCount(page?.backlinks) },
       ];
       render(hasPage ? [domainSection, pageSection] : [domainSection]);
+
+      // Details are paid lookups, so they load on the first click only.
+      const keywordCount = domain?.organicKeywords ?? null;
+      const toggle = el("button", "", "Details");
+      toggle.addEventListener("click", () => {
+        if (!details) return;
+        details.hidden = !details.hidden;
+        if (details.hidden || details.hasChildNodes()) return;
+        const small =
+          keywordCount !== null && keywordCount <= BIG_SITE_KEYWORDS;
+        void loadDetails(detailsFor, keywordCount, small);
+      });
+      bar?.append(toggle);
     },
     showKeyword(keyword: string, metrics: KeywordMetrics | null) {
       if (!metrics) return this.showNote(`No keyword data for “${keyword}”.`);

@@ -1,5 +1,6 @@
 import { browser } from "wxt/browser";
 import type {
+  DomainDetailsReply,
   KeywordReply,
   SerpMetricsReply,
   SerpTarget,
@@ -13,6 +14,10 @@ export type Requests = {
     reply: SerpMetricsReply;
   };
   keyword: { request: { keyword: string }; reply: KeywordReply };
+  "domain-details": {
+    request: { domain: string; withKeywords: boolean };
+    reply: DomainDetailsReply;
+  };
   status: { request: object; reply: ToolbarStatus };
 };
 

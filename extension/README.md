@@ -5,11 +5,19 @@ keyword metrics for the search itself. Data is DataForSEO's, fetched straight
 from the browser through your own [treg](https://treg.to) or DataForSEO
 account; there is no server.
 
-Per result: domain rank, referring domains, backlinks, estimated monthly
-organic traffic and ranking keywords for the domain, plus rank, referring
-domains and backlinks for the page.
+Per result: domain rank, referring domains, backlinks, spam score, estimated
+monthly organic traffic and the number of keywords the domain ranks for, plus
+rank, referring domains and backlinks for the page.
+
+Per result, on clicking Details: the domain's referring domains month by month
+for the last six months, its five keywords that bring the most traffic, and a
+link to its Backlinks page in OpenSEO. A domain ranking for more than 1,000
+keywords shows the count instead, with a "Show top 5" button.
 
 Per search: volume, difficulty, CPC and intent.
+
+In the popup: "Check this site" shows the same numbers and details for the site
+in the current tab.
 
 ## Install
 
@@ -33,12 +41,19 @@ Click the toolbar icon, open Settings, and choose a data source:
 Credentials are stored only in the browser and sent only to the source you
 chose.
 
+To get the "Open backlinks in OpenSEO" link, paste the address of any page in
+your OpenSEO project into Settings.
+
 ## Cost
 
 Each new search makes three DataForSEO requests: one backlinks summary for
 every domain and page on the results page, one traffic estimate for the
 domains, and one keyword overview. In December 2026 a seven-result search cost
 $0.05 through treg.
+
+Details cost extra and are fetched only when clicked: about $0.024 for the link
+trend and $0.013 for the top keywords, per domain. "Check this site" costs about
+$0.04.
 
 - Results are cached for 24 hours, so a domain or page seen again costs nothing.
 - The popup shows what the toolbar has spent today.

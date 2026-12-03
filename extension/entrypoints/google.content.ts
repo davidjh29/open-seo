@@ -1,22 +1,13 @@
 import { ask } from "@/src/lib/messages";
 import type { Unavailable } from "@/src/lib/metrics-service";
 import { findResults } from "@/src/lib/serp";
-import { mountBar, type Bar } from "@/src/ui/bar";
-
-const NOTES: Record<Exclude<Unavailable["status"], "off" | "error">, string> = {
-  "no-credentials":
-    "OpenSEO Toolbar: add your treg token or DataForSEO login in the extension settings.",
-  "cap-reached":
-    "OpenSEO Toolbar: daily spend cap reached. Raise it in the extension settings.",
-};
+import { mountBar, unavailableNote, type Bar } from "@/src/ui/bar";
 
 /** Shows why there are no metrics, or removes the bars when switched off. */
 function showUnavailable(bars: Bar[], reply: Unavailable) {
   for (const bar of bars) {
     if (reply.status === "off") bar.remove();
-    else if (reply.status === "error") {
-      bar.showNote(`OpenSEO Toolbar: ${reply.message}`);
-    } else bar.showNote(NOTES[reply.status]);
+    else bar.showNote(unavailableNote(reply));
   }
 }
 
@@ -33,7 +24,7 @@ async function loadKeywordBar() {
 }
 
 /** Adds a bar to every result that does not have one yet, then fills them. */
-async function loadResultBars() {
+async function loadResultBars(openSeoProjectUrl: string) {
   const fresh = findResults(document).flatMap((result) => {
     const bar = mountBar(result.container, "append");
     return bar.isNew ? [{ result, bar }] : [];
@@ -55,8 +46,12 @@ async function loadResultBars() {
   }
   fresh.forEach(({ result, bar }, index) => {
     const metrics = reply.results[index];
-    if (metrics) bar.showResult(metrics, result.url !== null);
-    else bar.remove();
+    if (metrics) {
+      bar.showResult(metrics, result.url !== null, {
+        domain: result.domain,
+        openSeoProjectUrl,
+      });
+    } else bar.remove();
   });
 }
 
@@ -68,7 +63,7 @@ export default defineContentScript({
     if (!status.enabled) return;
 
     void loadKeywordBar();
-    void loadResultBars();
+    void loadResultBars(status.openSeoProjectUrl);
 
     // Google adds results as you scroll; pick those up, at most twice a second.
     let scheduled = false;
@@ -77,7 +72,7 @@ export default defineContentScript({
       scheduled = true;
       setTimeout(() => {
         scheduled = false;
-        void loadResultBars();
+        void loadResultBars(status.openSeoProjectUrl);
       }, 500);
     }).observe(document.body, { childList: true, subtree: true });
   },

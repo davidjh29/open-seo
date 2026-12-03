@@ -7,7 +7,10 @@ import type {
   KeywordMetrics,
   MetricsProvider,
   PageMetrics,
+  Priced,
   ResultMetrics,
+  TopKeyword,
+  TrendPoint,
 } from "./types";
 
 /** Why the toolbar has nothing to show, when it doesn't. */
@@ -26,6 +29,19 @@ export type SerpTarget = { url: string | null; domain: string };
 export type KeywordReply =
   { status: "ok"; metrics: KeywordMetrics | null } | Unavailable;
 
+/** `topKeywords` is null when they were not asked for. */
+export type DomainDetailsReply =
+  | { status: "ok"; trend: TrendPoint[]; topKeywords: TopKeyword[] | null }
+  | Unavailable;
+
+/** The first day of the month five months back, as yyyy-mm-dd. */
+function sixMonthsBack(now: number): string {
+  const date = new Date(now);
+  date.setUTCDate(1);
+  date.setUTCMonth(date.getUTCMonth() - 5);
+  return date.toISOString().slice(0, 10);
+}
+
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : "Something went wrong.";
 }
@@ -40,8 +56,28 @@ export function createMetricsService(deps: {
   createProvider: (settings: Settings) => MetricsProvider | null;
   now?: () => number;
 }) {
-  const cache = createCache(deps.store, deps.now);
-  const spend = createSpendTracker(deps.store, deps.now);
+  const now = deps.now ?? Date.now;
+  const cache = createCache(deps.store, now);
+  const spend = createSpendTracker(deps.store, now);
+
+  /**
+   * One paid answer: from the cache, or fetched, recorded and cached. Null
+   * when it would have to be fetched and the daily cap is reached.
+   */
+  async function lookup<T>(
+    key: string,
+    capUsd: number,
+    fetchIt: () => Promise<Priced<T>>,
+  ): Promise<{ value: T } | null> {
+    const cached = await cache.get(key);
+    // Cached values were written below from provider data.
+    if (cached !== undefined) return { value: cached as T };
+    if (!(await spend.underCap(capUsd))) return null;
+    const { data, cost } = await fetchIt();
+    await spend.record(cost);
+    await cache.set(key, data);
+    return { value: data };
+  }
 
   /** The settings and provider, or the reason nothing can be fetched. */
   async function ready(): Promise<
@@ -125,23 +161,57 @@ export function createMetricsService(deps: {
       const state = await ready();
       if ("status" in state) return state;
       const { settings, provider, prefix } = state;
-
-      const key = `${prefix}k:${keyword.trim().toLowerCase()}`;
-      const cached = await cache.get(key);
-      if (cached !== undefined) {
-        return { status: "ok", metrics: cached as KeywordMetrics | null };
-      }
-      if (!(await spend.underCap(settings.dailyCapUsd))) {
-        return { status: "cap-reached" };
-      }
       try {
-        const { data, cost } = await provider.getKeywordOverview(keyword, {
-          locationCode: settings.locationCode,
-          languageCode: settings.languageCode,
-        });
-        await spend.record(cost);
-        await cache.set(key, data);
-        return { status: "ok", metrics: data };
+        const metrics = await lookup(
+          `${prefix}k:${keyword.trim().toLowerCase()}`,
+          settings.dailyCapUsd,
+          () =>
+            provider.getKeywordOverview(keyword, {
+              locationCode: settings.locationCode,
+              languageCode: settings.languageCode,
+            }),
+        );
+        return metrics
+          ? { status: "ok", metrics: metrics.value }
+          : { status: "cap-reached" };
+      } catch (error) {
+        return { status: "error", message: errorMessage(error) };
+      }
+    },
+
+    /** The link trend for a domain and, when asked, its top keywords. */
+    async getDomainDetails(
+      domain: string,
+      withKeywords: boolean,
+    ): Promise<DomainDetailsReply> {
+      const state = await ready();
+      if ("status" in state) return state;
+      const { settings, provider, prefix } = state;
+      try {
+        const trend = await lookup(
+          `${provider.id}:t:${domain}`,
+          settings.dailyCapUsd,
+          () => provider.getLinkTrend(domain, sixMonthsBack(now())),
+        );
+        if (!trend) return { status: "cap-reached" };
+        if (!withKeywords) {
+          return { status: "ok", trend: trend.value, topKeywords: null };
+        }
+        const topKeywords = await lookup(
+          `${prefix}r:${domain}`,
+          settings.dailyCapUsd,
+          () =>
+            provider.getTopKeywords(domain, {
+              locationCode: settings.locationCode,
+              languageCode: settings.languageCode,
+            }),
+        );
+        if (!topKeywords) return { status: "cap-reached" };
+        return {
+          status: "ok",
+          trend: trend.value,
+          topKeywords: topKeywords.value,
+        };
       } catch (error) {
         return { status: "error", message: errorMessage(error) };
       }
@@ -155,6 +225,7 @@ export function createMetricsService(deps: {
         hasCredentials: deps.createProvider(settings) !== null,
         spentTodayUsd: await spend.today(),
         dailyCapUsd: settings.dailyCapUsd,
+        openSeoProjectUrl: settings.openSeoProjectUrl,
       };
     },
   };

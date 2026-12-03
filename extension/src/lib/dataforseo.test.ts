@@ -37,6 +37,7 @@ describe("DataForSEO provider", () => {
               rank: 75,
               backlinks: 3264937,
               referring_domains: 145193,
+              backlinks_spam_score: 12,
             },
             { url: page, rank: 17, backlinks: 150, referring_domains: 27 },
           ],
@@ -63,6 +64,7 @@ describe("DataForSEO provider", () => {
       authority: 75,
       referringDomains: 145193,
       backlinks: 3264937,
+      spamScore: 12,
       organicTraffic: 32581663.59,
       organicKeywords: 5906846,
     });
@@ -70,6 +72,7 @@ describe("DataForSEO provider", () => {
       authority: 17,
       referringDomains: 27,
       backlinks: 150,
+      spamScore: null,
     });
     expect(result.cost).toBeCloseTo(0.037344);
     expect(result.warnings).toEqual([]);
@@ -162,6 +165,38 @@ describe("DataForSEO provider", () => {
         intent: "commercial",
       },
       cost: 0.01212,
+    });
+  });
+
+  it("maps a domain's link trend and top keywords", async () => {
+    const provider = createDataForSeoProvider(
+      treg,
+      fakeFetch({
+        "/backlinks/history/live": ok(
+          [{ date: "2026-10-31 00:00:00 +00:00", referring_domains: 186 }],
+          0.02418,
+        ),
+        "/dataforseo_labs/google/ranked_keywords/live": ok(
+          [
+            {
+              keyword_data: {
+                keyword: "siding",
+                keyword_info: { search_volume: 49500 },
+              },
+              ranked_serp_element: { serp_item: { rank_group: 7 } },
+            },
+          ],
+          0.0126,
+        ),
+      }),
+    );
+    expect(await provider.getLinkTrend("example.com", "2026-06-01")).toEqual({
+      data: [{ date: "2026-10-31", referringDomains: 186 }],
+      cost: 0.02418,
+    });
+    expect(await provider.getTopKeywords("example.com", locale)).toEqual({
+      data: [{ keyword: "siding", position: 7, searchVolume: 49500 }],
+      cost: 0.0126,
     });
   });
 });

@@ -19,6 +19,8 @@ export default defineBackground(() => {
         return service.getSerpMetrics(message.targets);
       case "keyword":
         return service.getKeyword(message.keyword);
+      case "domain-details":
+        return service.getDomainDetails(message.domain, message.withKeywords);
       case "status":
         return service.getStatus();
     }

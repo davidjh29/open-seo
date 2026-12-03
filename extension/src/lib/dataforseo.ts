@@ -7,6 +7,8 @@ import type {
   MetricsProvider,
   PageMetrics,
   Priced,
+  TopKeyword,
+  TrendPoint,
 } from "./types";
 
 const OK = 20000;
@@ -74,6 +76,20 @@ const linkSummaryItem = z.object({
   rank: count,
   referring_domains: count,
   backlinks: count,
+  backlinks_spam_score: count,
+});
+const historyItem = z.object({
+  date: z.string(),
+  referring_domains: z.number(),
+});
+const rankedKeywordItem = z.object({
+  keyword_data: z.object({
+    keyword: z.string(),
+    keyword_info: z.object({ search_volume: count }).nullish(),
+  }),
+  ranked_serp_element: z
+    .object({ serp_item: z.object({ rank_group: count }).nullish() })
+    .nullish(),
 });
 const trafficItem = z.object({
   target: z.string(),
@@ -182,6 +198,7 @@ export function createDataForSeoProvider(
           authority: summary?.rank ?? null,
           referringDomains: summary?.referring_domains ?? null,
           backlinks: summary?.backlinks ?? null,
+          spamScore: summary?.backlinks_spam_score ?? null,
         };
       };
 
@@ -219,6 +236,40 @@ export function createDataForSeoProvider(
           }
         : null;
       return { data: metrics, cost };
+    },
+
+    async getLinkTrend(domain, dateFrom) {
+      const { data, cost } = await post("/backlinks/history/live", {
+        target: domain,
+        date_from: dateFrom,
+      });
+      const trend: TrendPoint[] = parseItems(data, historyItem).map((item) => ({
+        date: item.date.slice(0, 10),
+        referringDomains: item.referring_domains,
+      }));
+      return { data: trend, cost };
+    },
+
+    async getTopKeywords(domain, locale) {
+      const { data, cost } = await post(
+        "/dataforseo_labs/google/ranked_keywords/live",
+        {
+          target: domain,
+          location_code: locale.locationCode,
+          language_code: locale.languageCode,
+          limit: 5,
+          item_types: ["organic"],
+          order_by: ["ranked_serp_element.serp_item.etv,desc"],
+        },
+      );
+      const keywords: TopKeyword[] = parseItems(data, rankedKeywordItem).map(
+        (item) => ({
+          keyword: item.keyword_data.keyword,
+          position: item.ranked_serp_element?.serp_item?.rank_group ?? null,
+          searchVolume: item.keyword_data.keyword_info?.search_volume ?? null,
+        }),
+      );
+      return { data: keywords, cost };
     },
   };
 }

@@ -9,16 +9,26 @@ const domainMetrics = {
   authority: 50,
   referringDomains: 10,
   backlinks: 20,
+  spamScore: 3,
   organicTraffic: 30,
   organicKeywords: 40,
 };
-const pageMetrics = { authority: 5, referringDomains: 1, backlinks: 2 };
+const pageMetrics = {
+  authority: 5,
+  referringDomains: 1,
+  backlinks: 2,
+  spamScore: 0,
+};
 
 const provider = {
   id: "fake",
   getBulkMetrics: vi.fn<MetricsProvider["getBulkMetrics"]>(),
   getKeywordOverview: vi.fn<MetricsProvider["getKeywordOverview"]>(),
+  getLinkTrend: vi.fn<MetricsProvider["getLinkTrend"]>(),
+  getTopKeywords: vi.fn<MetricsProvider["getTopKeywords"]>(),
 };
+const trend = [{ date: "2026-10-31", referringDomains: 186 }];
+const topKeywords = [{ keyword: "siding", position: 7, searchVolume: 49500 }];
 
 let store: KeyValueStore;
 
@@ -41,6 +51,8 @@ beforeEach(() => {
     warnings: [],
   });
   provider.getKeywordOverview.mockResolvedValue({ data: null, cost: 0.01 });
+  provider.getLinkTrend.mockResolvedValue({ data: trend, cost: 0.02 });
+  provider.getTopKeywords.mockResolvedValue({ data: topKeywords, cost: 0.01 });
 });
 
 describe("metrics service", () => {
@@ -137,5 +149,25 @@ describe("metrics service", () => {
       message: "boom",
     });
     expect((await service.getStatus()).spentTodayUsd).toBe(0);
+  });
+
+  it("fetches a domain's top keywords only when asked, and caches details", async () => {
+    const service = await setup();
+    expect(await service.getDomainDetails("example.com", false)).toEqual({
+      status: "ok",
+      trend,
+      topKeywords: null,
+    });
+    expect(provider.getTopKeywords).not.toHaveBeenCalled();
+
+    expect(await service.getDomainDetails("example.com", true)).toEqual({
+      status: "ok",
+      trend,
+      topKeywords,
+    });
+    await service.getDomainDetails("example.com", true);
+    expect(provider.getLinkTrend).toHaveBeenCalledTimes(1);
+    expect(provider.getTopKeywords).toHaveBeenCalledTimes(1);
+    expect((await service.getStatus()).spentTodayUsd).toBeCloseTo(0.03);
   });
 });
