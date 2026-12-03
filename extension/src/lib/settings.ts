@@ -7,7 +7,6 @@ const KEY = "settings";
 
 const settingsSchema = z.object({
   enabled: z.boolean().default(true),
-  source: z.enum(["treg", "dataforseo"]).default("treg"),
   tregToken: z.string().default(""),
   login: z.string().default(""),
   password: z.string().default(""),
@@ -31,14 +30,19 @@ export async function saveSettings(
   await store.set(KEY, settingsSchema.parse(settings));
 }
 
-/** The chosen data source with its credentials, or null if they are missing. */
+/**
+ * Whichever account is filled in, or null if neither is. A DataForSEO account
+ * wins over treg when both are, as it does in OpenSEO itself.
+ */
 export function dataSourceOf(settings: Settings): DataSource | null {
-  if (settings.source === "treg") {
-    return settings.tregToken
-      ? { kind: "treg", token: settings.tregToken }
-      : null;
+  if (settings.login && settings.password) {
+    return {
+      kind: "dataforseo",
+      login: settings.login,
+      password: settings.password,
+    };
   }
-  return settings.login && settings.password
-    ? { kind: "dataforseo", login: settings.login, password: settings.password }
+  return settings.tregToken
+    ? { kind: "treg", token: settings.tregToken }
     : null;
 }

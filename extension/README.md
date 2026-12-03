@@ -32,7 +32,8 @@ pnpm build
 In Chrome, open `chrome://extensions`, turn on Developer mode, choose
 "Load unpacked" and pick `extension/.output/chrome-mv3`.
 
-Click the toolbar icon, open Settings, and choose a data source:
+Click the toolbar icon, open Settings, and fill in one data source (a
+DataForSEO account is used when both are filled in):
 
 - **treg**: paste your team's API token from treg.to. treg resells DataForSEO
   calls from a prepaid balance, so there is no DataForSEO signup or minimum
@@ -41,8 +42,8 @@ Click the toolbar icon, open Settings, and choose a data source:
 - **DataForSEO account**: enter the API login and password from your DataForSEO
   dashboard. The Backlinks API has to be enabled on the account.
 
-Credentials are stored only in the browser and sent only to the source you
-chose.
+Credentials are stored only in the browser and sent only to the source they
+belong to.
 
 ## Cost
 
