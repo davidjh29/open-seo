@@ -1,8 +1,9 @@
 # OpenSEO Toolbar (Chrome extension)
 
 Shows SEO metrics under every organic result on a Google results page, and
-keyword metrics for the search itself. Data comes straight from your own
-DataForSEO account; there is no server.
+keyword metrics for the search itself. Data is DataForSEO's, fetched straight
+from the browser through your own [treg](https://treg.to) or DataForSEO
+account; there is no server.
 
 Per result: domain rank, referring domains, backlinks, estimated monthly
 organic traffic and ranking keywords for the domain, plus rank, referring
@@ -20,15 +21,24 @@ pnpm build
 In Chrome, open `chrome://extensions`, turn on Developer mode, choose
 "Load unpacked" and pick `extension/.output/chrome-mv3`.
 
-Click the toolbar icon, open Settings, and enter the API login and password
-from your DataForSEO dashboard. They are stored only in the browser and sent
-only to `api.dataforseo.com`.
+Click the toolbar icon, open Settings, and choose a data source:
+
+- **treg**: paste your team's API token from treg.to. treg resells DataForSEO
+  calls from a prepaid balance, so there is no DataForSEO signup or minimum
+  top-up. It is a third party, unaffiliated with OpenSEO, and your calls run on
+  an account its other customers share.
+- **DataForSEO account**: enter the API login and password from your DataForSEO
+  dashboard. The Backlinks API has to be enabled on the account.
+
+Credentials are stored only in the browser and sent only to the source you
+chose.
 
 ## Cost
 
-Each new search makes up to five DataForSEO requests: three Backlinks bulk
-lookups, one Labs bulk traffic estimate and one keyword overview. DataForSEO
-bills these to your account, and the Backlinks API has to be enabled on it.
+Each new search makes three DataForSEO requests: one backlinks summary for
+every domain and page on the results page, one traffic estimate for the
+domains, and one keyword overview. In December 2026 a seven-result search cost
+$0.05 through treg.
 
 - Results are cached for 24 hours, so a domain or page seen again costs nothing.
 - The popup shows what the toolbar has spent today.
@@ -50,8 +60,3 @@ appearing, save a results page, trim it into
 `src/lib/types.ts` defines `MetricsProvider`. DataForSEO is the only
 implementation today; a provider backed by an OpenSEO server can replace it
 without touching the toolbar.
-
-## Status
-
-The DataForSEO response handling is written from the API's documented shapes
-and has not yet been run against a live account.

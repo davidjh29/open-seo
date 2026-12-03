@@ -9,8 +9,46 @@ import type {
   Priced,
 } from "./types";
 
-const API_BASE = "https://api.dataforseo.com";
 const OK = 20000;
+
+/**
+ * Where DataForSEO calls go. treg (https://treg.to) resells them per call
+ * from a prepaid balance and relays bodies unchanged, so only the base URL
+ * and the auth header differ from a DataForSEO account of your own.
+ */
+export type DataSource =
+  | { kind: "treg"; token: string }
+  | { kind: "dataforseo"; login: string; password: string };
+
+function connection(source: DataSource): {
+  base: string;
+  headers: Record<string, string>;
+} {
+  if (source.kind === "treg") {
+    return {
+      base: "https://treg.to/call/dataforseo",
+      headers: { "X-Treg-Token": source.token },
+    };
+  }
+  return {
+    base: "https://api.dataforseo.com/v3",
+    headers: {
+      Authorization: `Basic ${btoa(`${source.login}:${source.password}`)}`,
+    },
+  };
+}
+
+/** A refusal treg made itself, in plain words; null for DataForSEO's answers. */
+function tregRefusal(response: Response): string | null {
+  if (response.ok || response.headers.get("X-Treg-Error") !== "1") return null;
+  if (response.status === 402) {
+    return "Your treg balance is empty. Top up at treg.to.";
+  }
+  if (response.status === 401 || response.status === 403) {
+    return "treg refused the API token. Check it in the extension settings.";
+  }
+  return `treg could not serve this request (${response.status}).`;
+}
 
 const envelopeSchema = z.object({
   status_code: z.number(),
@@ -30,12 +68,13 @@ const envelopeSchema = z.object({
 });
 
 const count = z.number().nullish();
-const rankItem = z.object({ target: z.string(), rank: count });
-const referringDomainsItem = z.object({
-  target: z.string(),
+// bulk_pages_summary names the target `url`, for domains as well as pages.
+const linkSummaryItem = z.object({
+  url: z.string(),
+  rank: count,
   referring_domains: count,
+  backlinks: count,
 });
-const backlinksItem = z.object({ target: z.string(), backlinks: count });
 const trafficItem = z.object({
   target: z.string(),
   metrics: z
@@ -61,26 +100,25 @@ function targetKey(target: string): string {
   return target.toLowerCase().replace(/\/$/, "");
 }
 
-function byTarget<T extends { target: string }>(items: T[]): Map<string, T> {
-  return new Map(items.map((item) => [targetKey(item.target), item]));
+function keyed<T>(items: T[], target: (item: T) => string): Map<string, T> {
+  return new Map(items.map((item) => [targetKey(target(item)), item]));
 }
 
-/** Metrics straight from DataForSEO, billed to the user's own account. */
+/** DataForSEO metrics, billed to the user's own DataForSEO or treg account. */
 export function createDataForSeoProvider(
-  credentials: { login: string; password: string },
+  source: DataSource,
   fetchFn: typeof fetch = fetch,
 ): MetricsProvider {
-  const authorization = `Basic ${btoa(`${credentials.login}:${credentials.password}`)}`;
+  const { base, headers } = connection(source);
 
   async function post(path: string, task: object): Promise<Priced<unknown[]>> {
-    const response = await fetchFn(API_BASE + path, {
+    const response = await fetchFn(base + path, {
       method: "POST",
-      headers: {
-        Authorization: authorization,
-        "Content-Type": "application/json",
-      },
+      headers: { ...headers, "Content-Type": "application/json" },
       body: JSON.stringify([task]),
     });
+    const refusal = tregRefusal(response);
+    if (refusal) throw new Error(refusal);
     if (response.status === 401) {
       throw new Error("DataForSEO rejected the login or password.");
     }
@@ -100,14 +138,13 @@ export function createDataForSeoProvider(
     id: "dataforseo",
 
     async getBulkMetrics(targets, locale: Locale) {
-      const all = [...targets.domains, ...targets.urls];
-      const backlinkTask = { targets: all, rank_scale: "one_hundred" };
       const calls = await Promise.allSettled([
-        post("/v3/backlinks/bulk_ranks/live", backlinkTask),
-        post("/v3/backlinks/bulk_referring_domains/live", backlinkTask),
-        post("/v3/backlinks/bulk_backlinks/live", backlinkTask),
+        post("/backlinks/bulk_pages_summary/live", {
+          targets: [...targets.domains, ...targets.urls],
+          rank_scale: "one_hundred",
+        }),
         targets.domains.length > 0
-          ? post("/v3/dataforseo_labs/google/bulk_traffic_estimation/live", {
+          ? post("/dataforseo_labs/google/bulk_traffic_estimation/live", {
               targets: targets.domains,
               location_code: locale.locationCode,
               language_code: locale.languageCode,
@@ -130,19 +167,23 @@ export function createDataForSeoProvider(
       });
       if (warnings.length === calls.length) throw new Error(warnings[0]);
 
-      const ranks = byTarget(parseItems(items[0] ?? [], rankItem));
-      const refDomains = byTarget(
-        parseItems(items[1] ?? [], referringDomainsItem),
+      const links = keyed(
+        parseItems(items[0] ?? [], linkSummaryItem),
+        (item) => item.url,
       );
-      const backlinks = byTarget(parseItems(items[2] ?? [], backlinksItem));
-      const traffic = byTarget(parseItems(items[3] ?? [], trafficItem));
+      const traffic = keyed(
+        parseItems(items[1] ?? [], trafficItem),
+        (item) => item.target,
+      );
 
-      const linkMetrics = (target: string): PageMetrics => ({
-        authority: ranks.get(targetKey(target))?.rank ?? null,
-        referringDomains:
-          refDomains.get(targetKey(target))?.referring_domains ?? null,
-        backlinks: backlinks.get(targetKey(target))?.backlinks ?? null,
-      });
+      const linkMetrics = (target: string): PageMetrics => {
+        const summary = links.get(targetKey(target));
+        return {
+          authority: summary?.rank ?? null,
+          referringDomains: summary?.referring_domains ?? null,
+          backlinks: summary?.backlinks ?? null,
+        };
+      };
 
       const data: BulkMetrics = { domains: {}, pages: {} };
       for (const domain of targets.domains) {
@@ -161,7 +202,7 @@ export function createDataForSeoProvider(
 
     async getKeywordOverview(keyword, locale) {
       const { data, cost } = await post(
-        "/v3/dataforseo_labs/google/keyword_overview/live",
+        "/dataforseo_labs/google/keyword_overview/live",
         {
           keywords: [keyword],
           location_code: locale.locationCode,

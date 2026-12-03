@@ -5,7 +5,7 @@ import { mountBar, type Bar } from "@/src/ui/bar";
 
 const NOTES: Record<Exclude<Unavailable["status"], "off" | "error">, string> = {
   "no-credentials":
-    "OpenSEO Toolbar: add your DataForSEO login in the extension settings.",
+    "OpenSEO Toolbar: add your treg token or DataForSEO login in the extension settings.",
   "cap-reached":
     "OpenSEO Toolbar: daily spend cap reached. Raise it in the extension settings.",
 };

@@ -44,7 +44,9 @@ function Popup() {
         </strong>
       </div>
       {!status.hasCredentials && (
-        <p className="hint">Add your DataForSEO login in settings to start.</p>
+        <p className="hint">
+          Add your treg token or DataForSEO login in settings to start.
+        </p>
       )}
       <p className="hint">Changes apply to your next search.</p>
       <div className="actions">

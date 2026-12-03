@@ -5,8 +5,8 @@ export default defineConfig({
   manifest: {
     name: "OpenSEO Toolbar",
     description:
-      "SEO metrics under every Google result, from your own DataForSEO account.",
+      "SEO metrics under every Google result, from your own treg or DataForSEO account.",
     permissions: ["storage"],
-    host_permissions: ["https://api.dataforseo.com/*"],
+    host_permissions: ["https://treg.to/*", "https://api.dataforseo.com/*"],
   },
 });

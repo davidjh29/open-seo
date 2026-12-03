@@ -23,6 +23,7 @@ function Options() {
     try {
       await saveSettings(chromeStore, {
         ...current,
+        tregToken: current.tregToken.trim(),
         login: current.login.trim(),
         languageCode: current.languageCode.trim().toLowerCase(),
       });
@@ -36,27 +37,68 @@ function Options() {
     <form onSubmit={(event) => void save(event, settings)}>
       <h1>OpenSEO Toolbar settings</h1>
 
-      <label htmlFor="login">DataForSEO API login</label>
-      <input
-        id="login"
-        type="text"
-        autoComplete="off"
-        value={settings.login}
-        onChange={(event) => update({ login: event.target.value })}
-      />
+      <label>Data source</label>
+      <div className="row" style={{ justifyContent: "flex-start" }}>
+        <label style={{ margin: 0, fontWeight: 400 }}>
+          <input
+            type="radio"
+            name="source"
+            checked={settings.source === "treg"}
+            onChange={() => update({ source: "treg" })}
+          />{" "}
+          treg
+        </label>
+        <label style={{ margin: 0, fontWeight: 400 }}>
+          <input
+            type="radio"
+            name="source"
+            checked={settings.source === "dataforseo"}
+            onChange={() => update({ source: "dataforseo" })}
+          />{" "}
+          DataForSEO account
+        </label>
+      </div>
 
-      <label htmlFor="password">DataForSEO API password</label>
-      <input
-        id="password"
-        type="password"
-        autoComplete="off"
-        value={settings.password}
-        onChange={(event) => update({ password: event.target.value })}
-      />
-      <p className="hint">
-        Found in your DataForSEO dashboard under API Access. Stored only in this
-        browser and sent only to api.dataforseo.com.
-      </p>
+      {settings.source === "treg" ? (
+        <>
+          <label htmlFor="treg-token">treg API token</label>
+          <input
+            id="treg-token"
+            type="password"
+            autoComplete="off"
+            value={settings.tregToken}
+            onChange={(event) => update({ tregToken: event.target.value })}
+          />
+          <p className="hint">
+            From your team at treg.to. Calls are paid from your treg balance.
+            Stored only in this browser and sent only to treg.to.
+          </p>
+        </>
+      ) : (
+        <>
+          <label htmlFor="login">DataForSEO API login</label>
+          <input
+            id="login"
+            type="text"
+            autoComplete="off"
+            value={settings.login}
+            onChange={(event) => update({ login: event.target.value })}
+          />
+
+          <label htmlFor="password">DataForSEO API password</label>
+          <input
+            id="password"
+            type="password"
+            autoComplete="off"
+            value={settings.password}
+            onChange={(event) => update({ password: event.target.value })}
+          />
+          <p className="hint">
+            Found in your DataForSEO dashboard under API Access. Stored only in
+            this browser and sent only to api.dataforseo.com.
+          </p>
+        </>
+      )}
 
       <label htmlFor="location">Country (DataForSEO location code)</label>
       <input

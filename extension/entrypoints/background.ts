@@ -2,11 +2,15 @@ import { chromeStore } from "@/src/lib/chrome-store";
 import { createDataForSeoProvider } from "@/src/lib/dataforseo";
 import type { Message } from "@/src/lib/messages";
 import { createMetricsService } from "@/src/lib/metrics-service";
+import { dataSourceOf } from "@/src/lib/settings";
 
 export default defineBackground(() => {
   const service = createMetricsService({
     store: chromeStore,
-    createProvider: (settings) => createDataForSeoProvider(settings),
+    createProvider: (settings) => {
+      const source = dataSourceOf(settings);
+      return source ? createDataForSeoProvider(source) : null;
+    },
   });
 
   function answer(message: Message) {

@@ -34,7 +34,8 @@ function errorMessage(error: unknown): string {
  */
 export function createMetricsService(deps: {
   store: KeyValueStore;
-  createProvider: (settings: Settings) => MetricsProvider;
+  /** The provider for these settings, or null when credentials are missing. */
+  createProvider: (settings: Settings) => MetricsProvider | null;
   now?: () => number;
 }) {
   const cache = createCache(deps.store, deps.now);
@@ -47,10 +48,8 @@ export function createMetricsService(deps: {
   > {
     const settings = await loadSettings(deps.store);
     if (!settings.enabled) return { status: "off" };
-    if (!settings.login || !settings.password) {
-      return { status: "no-credentials" };
-    }
     const provider = deps.createProvider(settings);
+    if (!provider) return { status: "no-credentials" };
     const prefix = `${provider.id}:${settings.locationCode}:${settings.languageCode}:`;
     return { settings, provider, prefix };
   }
@@ -154,7 +153,7 @@ export function createMetricsService(deps: {
       const settings = await loadSettings(deps.store);
       return {
         enabled: settings.enabled,
-        hasCredentials: Boolean(settings.login && settings.password),
+        hasCredentials: deps.createProvider(settings) !== null,
         spentTodayUsd: await spend.today(),
         dailyCapUsd: settings.dailyCapUsd,
       };

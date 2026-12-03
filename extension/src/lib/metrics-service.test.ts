@@ -22,15 +22,13 @@ const provider = {
 
 let store: KeyValueStore;
 
-async function setup(overrides: object = {}) {
+async function setup(overrides: object = {}, hasCredentials = true) {
   store = createMemoryStore();
-  await saveSettings(store, {
-    ...(await loadSettings(store)),
-    login: "me",
-    password: "secret",
-    ...overrides,
+  await saveSettings(store, { ...(await loadSettings(store)), ...overrides });
+  return createMetricsService({
+    store,
+    createProvider: () => (hasCredentials ? provider : null),
   });
-  return createMetricsService({ store, createProvider: () => provider });
 }
 
 beforeEach(() => {
@@ -99,7 +97,7 @@ describe("metrics service", () => {
   });
 
   it("asks for credentials before calling anything", async () => {
-    const service = await setup({ password: "" });
+    const service = await setup({}, false);
     expect(await service.getSerpMetrics([target])).toEqual({
       status: "no-credentials",
     });
